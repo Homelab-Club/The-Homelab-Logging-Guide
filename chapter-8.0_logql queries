@@ -1,0 +1,58 @@
+8.3 Linux server HC-VM-SERVER03:
+{host="hc-vm-server03", job="systemd-journal"}
+
+8.3 Windows Event Logs from HC-VM-SERVER01:
+{host="hc-vm-server01", job="windows-event"}
+
+8.3 Proxmox messages:
+{job="syslog", source="proxmox"}
+
+8.3 Network-device Syslog listener:
+{job="syslog", source="network"}
+
+8.4 Linux journal messages containing "failed" but not "debug":
+{job="systemd-journal"} |= "failed" != "debug"
+
+8.4 Docker messages containing "error" or "failed" (case-insensitive):
+{job="docker"} |~ "(?i)error|failed"
+
+8.5 Docker container connection errors:
+{job="docker"} |= "connection refused"
+
+8.5 Linux service failures on HC-VM-SERVER03:
+{job="systemd-journal", host="hc-vm-server03"} |= "failed"
+
+8.5 Windows Application log errors:
+{job="windows-event", log_type="application"} |= "error"
+
+8.5 Proxmox failures:
+{job="syslog", source="proxmox"} |= "failed"
+
+8.5 pfSense firewall messages:
+{job="syslog", source="network"} |= "filterlog"
+
+8.6 Practical LogQL reference collection:
+
+Display all Docker logs:
+{job="docker"}
+
+Find Docker errors:
+{job="docker"} |= "error"
+
+Display Linux journal logs:
+{job="systemd-journal"}
+
+Find Linux service failures:
+{job="systemd-journal"} |= "failed"
+
+Display Windows events:
+{job="windows-event"}
+
+Find Windows application errors:
+{job="windows-event", log_type="application"} |= "error"
+
+Display Proxmox logs:
+{job="syslog", source="proxmox"}
+
+Display network-device logs:
+{job="syslog", source="network"}

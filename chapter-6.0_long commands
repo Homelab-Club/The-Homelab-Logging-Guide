@@ -1,0 +1,19 @@
+6.3 Create the ELK directory structure:
+sudo mkdir -p \
+  /opt/homelab-logging/elk/logstash/pipeline
+
+6.3 Assign ownership to the administrative account:
+sudo chown -R homelabadmin:homelabadmin \
+  /opt/homelab-logging/elk
+
+6.6 Open the Logstash pipeline configuration file:
+sudo nano /opt/homelab-logging/elk/logstash/pipeline/logstash.conf
+
+6.9 Send a test event to the Logstash TCP input:
+printf '{"message":"First ELK test event from HC-VM-LOG01","level":"INFO","host":"hc-vm-log01","service":"chapter6-demo"}\n' | nc -N 127.0.0.1 5000
+
+6.10 Open an SSH tunnel to Kibana (run on your workstation):
+ssh -L 5601:127.0.0.1:5601 homelabadmin@10.10.20.12
+
+6.10 Search for the test event in Kibana Discover (KQL):
+message : "First ELK test event from HC-VM-LOG01"

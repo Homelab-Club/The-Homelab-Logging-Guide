@@ -1,0 +1,20 @@
+// /etc/alloy/config.alloy on HC-VM-SERVER03 (Linux, Alloy as a systemd service)
+// Replace hc-vm-server03 with the hostname of your own Linux machine.
+
+loki.write "central" {
+    endpoint {
+        url = "http://10.10.20.12:3100/loki/api/v1/push"
+    }
+}
+
+loki.source.journal "linux_system" {
+    max_age = "24h"
+
+    labels = {
+        job         = "systemd-journal",
+        host        = "hc-vm-server03",
+        environment = "homelab",
+    }
+
+    forward_to = [loki.write.central.receiver]
+}

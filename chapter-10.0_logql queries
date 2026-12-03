@@ -1,0 +1,23 @@
+Dashboard: Homelab Club - Logging Overview
+Visualization for every panel: Logs
+
+10.3 Panel "Docker Container Logs":
+{job="docker"}
+
+10.4 Panel "Linux System Logs":
+{job="systemd-journal", host="hc-vm-server03"}
+
+10.4 Panel "Windows Event Logs":
+{job="windows-event"}
+
+10.4 Windows Application events only (optional):
+{job="windows-event", log_type="application"}
+
+10.4 Panel "Proxmox System Logs":
+{job="syslog", source="proxmox"}
+
+10.4 Panel "Network Device Logs":
+{job="syslog", source="network"}
+
+10.5 Panel "Errors and Failed Operations":
+{job=~".+", service_name!~"loki|grafana"} |~ "(?i)error|failed|critical"

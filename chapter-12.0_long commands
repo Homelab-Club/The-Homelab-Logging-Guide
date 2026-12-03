@@ -1,0 +1,45 @@
+12.2 Drop traffic to Loki port 3100 unless it comes from the homelab network (HC-VM-LOG01):
+sudo iptables -I DOCKER-USER -p tcp --dport 3100 ! -s 10.10.20.0/24 -j DROP
+
+12.4 Measure log volume per source over 24 hours (LogQL, query type Instant):
+sum by (job) (bytes_over_time({job=~".+"}[24h]))
+
+12.4 Restart Loki after changing retention and check its logs (HC-VM-LOG01):
+cd /opt/homelab-logging
+sudo docker compose restart loki
+sudo docker compose logs --tail=50 loki
+
+12.5 Create a consistent backup of the Grafana and Loki data (HC-VM-LOG01):
+cd /opt/homelab-logging
+sudo docker compose stop
+sudo tar czf /backup/homelab-logging/logging-data-$(date +%F).tar.gz /path/to/grafana-data /path/to/loki-data
+sudo docker compose start
+
+12.5 Find the location of a named Docker volume (HC-VM-LOG01):
+sudo docker volume inspect <volume-name>
+
+12.6 Update the Linux Alloy agent (HC-VM-SERVER03):
+sudo apt update
+sudo apt install --only-upgrade alloy
+
+12.7 Count log entries per source in the last 15 minutes (LogQL, query type Instant):
+sum by (job) (count_over_time({job=~".+"}[15m]))
+
+12.7 Check each source individually (LogQL):
+{job="docker"}
+{job="systemd-journal", host="hc-vm-server03"}
+{job="windows-event", host="hc-vm-server01"}
+{job="syslog", source="proxmox"}
+{job="syslog", source="network"}
+
+12.7 Time series panel for the Logging Overview dashboard (LogQL):
+sum by (job) (count_over_time({job=~".+"}[$__auto]))
+
+12.8 Alert rule "No logs - HC-VM-SERVER01 Windows events" (LogQL):
+count_over_time({job="windows-event"}[15m])
+
+12.8 Alert rules for the other log sources (LogQL, one rule per source):
+count_over_time({job="docker"}[15m])
+count_over_time({job="systemd-journal", host="hc-vm-server03"}[1h])
+count_over_time({job="syslog", source="proxmox"}[15m])
+count_over_time({job="syslog", source="network"}[15m])

@@ -1,0 +1,120 @@
+// Complete /opt/homelab-logging/alloy/config.alloy on HC-VM-LOG01
+// (Docker-based Alloy) after all changes in Chapter 7.
+
+logging {
+    level  = "info"
+    format = "logfmt"
+}
+
+// ---------------------------------------------------------------
+// Chapter 5 - Debian system and authentication logs
+// ---------------------------------------------------------------
+
+loki.source.file "debian_system" {
+    targets = [
+        {
+            __path__ = "/var/log/syslog",
+            job      = "debian-system",
+            host     = "hc-vm-log01",
+        },
+    ]
+
+    tail_from_end = true
+
+    forward_to = [
+        loki.write.local.receiver,
+    ]
+}
+
+loki.source.file "debian_auth" {
+    targets = [
+        {
+            __path__ = "/var/log/auth.log",
+            job      = "debian-auth",
+            host     = "hc-vm-log01",
+        },
+    ]
+
+    tail_from_end = true
+
+    forward_to = [
+        loki.write.local.receiver,
+    ]
+}
+
+loki.write "local" {
+    endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+    }
+}
+
+// ---------------------------------------------------------------
+// 7.3 - Docker container logs
+// ---------------------------------------------------------------
+
+discovery.docker "linux" {
+    host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "docker_logs" {
+    targets = discovery.docker.linux.targets
+
+    rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/(.*)"
+        target_label  = "service_name"
+    }
+}
+
+loki.source.docker "containers" {
+    host    = "unix:///var/run/docker.sock"
+    targets = discovery.docker.linux.targets
+
+    labels = {
+        job         = "docker",
+        environment = "homelab",
+    }
+
+    relabel_rules = discovery.relabel.docker_logs.rules
+    forward_to    = [loki.write.local.receiver]
+}
+
+// ---------------------------------------------------------------
+// 7.6 - Proxmox Syslog receiver (UDP 1514)
+// ---------------------------------------------------------------
+
+loki.source.syslog "proxmox" {
+    listener {
+        address       = "0.0.0.0:1514"
+        protocol      = "udp"
+        syslog_format = "rfc3164"
+
+        labels = {
+            job         = "syslog",
+            source      = "proxmox",
+            environment = "homelab",
+        }
+    }
+
+    forward_to = [loki.write.local.receiver]
+}
+
+// ---------------------------------------------------------------
+// 7.7 - Network device Syslog receiver (UDP 1515, pfSense)
+// ---------------------------------------------------------------
+
+loki.source.syslog "network" {
+    listener {
+        address       = "0.0.0.0:1515"
+        protocol      = "udp"
+        syslog_format = "rfc3164"
+
+        labels = {
+            job         = "syslog",
+            source      = "network",
+            environment = "homelab",
+        }
+    }
+
+    forward_to = [loki.write.local.receiver]
+}

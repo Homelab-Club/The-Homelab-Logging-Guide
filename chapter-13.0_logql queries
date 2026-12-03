@@ -1,0 +1,143 @@
+=====================================================================
+13.3 Dashboard 1: Homelab Club - Platform Health
+=====================================================================
+
+Docker (Stat, query type Range):
+sum(count_over_time({job="docker"}[15m]))
+
+Linux (Stat, query type Range):
+sum(count_over_time({job="systemd-journal"}[15m]))
+
+Windows (Stat, query type Range):
+sum(count_over_time({job="windows-event"}[15m]))
+
+Proxmox (Stat, query type Range):
+sum(count_over_time({job="syslog", source="proxmox"}[15m]))
+
+Network (Stat, query type Range):
+sum(count_over_time({job="syslog", source="network"}[15m]))
+
+Data received (Stat, query type Instant):
+sum(bytes_over_time({job=~".+"}[$__range]))
+
+Log entries per source (Time series, query type Range, Legend {{job}}):
+sum by (job) (count_over_time({job=~".+"}[$__auto]))
+
+Data volume per source (Bar gauge, query type Instant, Legend {{job}}):
+sort_desc(sum by (job) (bytes_over_time({job=~".+"}[$__range])))
+
+Errors and failures per source (Time series, query type Range, Legend {{job}}):
+sum by (job) (count_over_time({job=~".+", service_name!~"loki|grafana|alloy"} |~ "(?i)error|failed|critical" [$__auto]))
+
+Share of log entries (Pie chart, query type Instant, Legend {{job}}):
+sum by (job) (count_over_time({job=~".+"}[$__range]))
+
+Logging platform warnings and errors (Logs):
+{job="docker", service_name=~"loki|grafana|alloy"} | logfmt | level=~"(?i)error|warn"
+
+
+=====================================================================
+13.4 Extracting fields from Windows events and pfSense logs
+=====================================================================
+
+Windows: extract the account name from successful sign-ins (test in Explore):
+{job="windows-event", log_type="security"}
+  | json
+  | event_id="4624"
+  | line_format "{{.event_data}}"
+  | regexp "<Data Name='TargetUserName'>(?P<user>[^<]*)</Data>"
+
+Windows: keep only user accounts (add as an extra stage):
+  | user !~ ".*\\$|SYSTEM|ANONYMOUS LOGON|DWM-.*|UMFD-.*"
+
+pfSense: extract fields from blocked IPv4 traffic (test in Explore):
+{job="syslog", source="network"} |= ",block,"
+  | regexp ",(?P<action>block),(?P<dir>in|out),4,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<proto>[a-z]+),[^,]*,(?P<src>[0-9.]+),(?P<dst>[0-9.]+),(?P<sport>[0-9]*),(?P<dport>[0-9]*)"
+
+pfSense: combine port and protocol into one label (add as an extra stage):
+  | label_format port="{{.dport}}/{{.proto}}"
+
+
+=====================================================================
+13.5 Dashboard 2: Homelab Club - Security Overview
+=====================================================================
+
+Sign-ins (Stat, query type Instant):
+sum(count_over_time({job="windows-event", log_type="security"} | json | event_id="4624"
+  | line_format "{{.event_data}}"
+  | regexp "<Data Name='TargetUserName'>(?P<user>[^<]*)</Data>"
+  | user !~ ".*\\$|SYSTEM|ANONYMOUS LOGON|DWM-.*|UMFD-.*"
+  [$__range]))
+
+Failed sign-ins (Stat, query type Instant):
+sum(count_over_time({job="windows-event", log_type="security"} | json | event_id="4625" [$__range]))
+
+Account lockouts (Stat, query type Instant):
+sum(count_over_time({job="windows-event", log_type="security"} | json | event_id="4740" [$__range]))
+
+Proxmox sign-in failures (Stat, query type Instant):
+sum(count_over_time({job="syslog", source="proxmox"} |~ "(?i)authentication fail" [$__range]))
+
+Firewall blocks (Stat, query type Instant):
+sum(count_over_time({job="syslog", source="network"} |= ",block," [$__range]))
+
+Blocked sources (Stat, query type Instant):
+count(sum by (src) (count_over_time({job="syslog", source="network"} |= ",block,"
+  | regexp ",(?P<action>block),(?P<dir>in|out),4,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<proto>[a-z]+),[^,]*,(?P<src>[0-9.]+),(?P<dst>[0-9.]+),(?P<sport>[0-9]*),(?P<dport>[0-9]*)"
+  | src != "" [$__range])))
+
+Windows sign-in activity (Time series, query type Range, two queries):
+
+  Query A - Legend "Successful":
+sum(count_over_time({job="windows-event", log_type="security"} | json | event_id="4624"
+  | line_format "{{.event_data}}"
+  | regexp "<Data Name='TargetUserName'>(?P<user>[^<]*)</Data>"
+  | user !~ ".*\\$|SYSTEM|ANONYMOUS LOGON|DWM-.*|UMFD-.*"
+  [$__auto]))
+
+  Query B - Legend "Failed":
+sum(count_over_time({job="windows-event", log_type="security"} | json | event_id="4625" [$__auto]))
+
+Blocked connections by protocol (Time series, query type Range, Legend {{proto}}):
+sum by (proto) (count_over_time({job="syslog", source="network"} |= ",block,"
+  | regexp ",(?P<action>block),(?P<dir>in|out),4,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<proto>[a-z]+),[^,]*,(?P<src>[0-9.]+),(?P<dst>[0-9.]+),(?P<sport>[0-9]*),(?P<dport>[0-9]*)"
+  | label_format proto="{{ if .proto }}{{ .proto }}{{ else }}ipv6/other{{ end }}" [$__auto]))
+
+Top 10 blocked source addresses (Bar gauge, query type Instant, Legend {{src}}):
+sort_desc(topk(10, sum by (src) (count_over_time({job="syslog", source="network"} |= ",block,"
+  | regexp ",(?P<action>block),(?P<dir>in|out),4,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<proto>[a-z]+),[^,]*,(?P<src>[0-9.]+),(?P<dst>[0-9.]+),(?P<sport>[0-9]*),(?P<dport>[0-9]*)"
+  | src != "" [$__range]))))
+
+Top 10 blocked destination ports (Bar gauge, query type Instant, Legend {{port}}):
+sort_desc(topk(10, sum by (port) (count_over_time({job="syslog", source="network"} |= ",block,"
+  | regexp ",(?P<action>block),(?P<dir>in|out),4,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<proto>[a-z]+),[^,]*,(?P<src>[0-9.]+),(?P<dst>[0-9.]+),(?P<sport>[0-9]*),(?P<dport>[0-9]*)"
+  | dport != "" | label_format port="{{.dport}}/{{.proto}}"
+  [$__range]))))
+
+Sign-ins by account (Table, query type Instant):
+sum by (user, logon_type) (count_over_time({job="windows-event", log_type="security"} | json | event_id="4624"
+  | line_format "{{.event_data}}"
+  | regexp "<Data Name='TargetUserName'>(?P<user>[^<]*)</Data>"
+  | regexp "<Data Name='LogonType'>(?P<logon_type>[^<]*)</Data>"
+  | user !~ ".*\\$|SYSTEM|ANONYMOUS LOGON|DWM-.*|UMFD-.*"
+  [$__range]))
+
+  Value mappings for the "Logon type" column:
+  2  = Interactive (console)
+  3  = Network
+  4  = Batch
+  5  = Service
+  7  = Unlock
+  8  = Network cleartext
+  10 = Remote Desktop
+  11 = Cached credentials
+
+Failed sign-ins and lockouts (Logs):
+{job="windows-event", log_type="security"} | json | event_id=~"4625|4740"
+  | line_format "{{.event_data}}"
+  | regexp "<Data Name='TargetUserName'>(?P<user>[^<]*)</Data>"
+  | regexp "<Data Name='IpAddress'>(?P<ip>[^<]*)</Data>"
+  | line_format "Event {{.event_id}}  account={{.user}}  source={{.ip}}"
+
+Proxmox sign-in failures (Logs):
+{job="syslog", source="proxmox"} |~ "(?i)authentication fail"

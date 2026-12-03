@@ -1,0 +1,25 @@
+5.3 Create the Grafana provisioning directory:
+sudo mkdir -p \
+  /opt/homelab-logging/grafana/provisioning/datasources
+
+5.6 Open the Loki data source configuration file:
+sudo nano \
+  /opt/homelab-logging/grafana/provisioning/datasources/loki.yaml
+
+5.8 Verify Loki readiness from a temporary curl container on the Loki network:
+sudo docker run --rm \
+  --network "$(sudo docker inspect loki --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}')" \
+  curlimages/curl:8.12.1 \
+  -i http://loki:3100/ready
+
+5.8 Open an SSH tunnel to the Alloy interface (run on your workstation):
+ssh -L 12345:127.0.0.1:12345 homelabadmin@10.10.20.12
+
+5.9 Generate a test log entry on HC-VM-LOG01:
+logger "Homelab Logging Guide test message from HC-VM-LOG01"
+
+5.9 Search for the test message in Grafana Explore (LogQL):
+{job="debian-system"} |= "Homelab Logging Guide test message"
+
+5.9 Combine labels (LogQL):
+{host="hc-vm-log01", job="debian-system"}

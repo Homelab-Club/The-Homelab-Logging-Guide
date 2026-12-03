@@ -1,0 +1,68 @@
+7.3 Identify which host file is mounted as the Alloy configuration (HC-VM-LOG01):
+sudo docker inspect $(sudo docker compose ps -q alloy) \
+  --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+
+7.3 Validate the Alloy configuration inside the Alloy container (HC-VM-LOG01):
+sudo docker compose exec alloy \
+  alloy validate /etc/alloy/config.alloy
+
+7.3 Open an SSH tunnel to the Alloy interface (run on your workstation):
+ssh -L 12345:127.0.0.1:12345 homelabadmin@10.10.20.12
+
+7.3 Start a temporary container that generates a Docker test event (HC-VM-LOG01):
+sudo docker run -d \
+  --name logging-test \
+  alpine:latest \
+  sh -c 'while true; do echo "Docker logging test from HC-VM-LOG01"; sleep 10; done'
+
+7.4 Download the Grafana signing key (HC-VM-SERVER03):
+sudo wget -O /etc/apt/keyrings/grafana.asc \
+  https://apt.grafana.com/gpg-full.key
+
+7.4 Add the Grafana APT repository (HC-VM-SERVER03):
+echo "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main" \
+  | sudo tee /etc/apt/sources.list.d/grafana.list
+
+7.4 Allow Alloy to read the system journal (HC-VM-SERVER03):
+sudo usermod -aG adm,systemd-journal alloy
+
+7.4 Generate a Linux test event (HC-VM-SERVER03):
+logger "Linux logging test from HC-VM-SERVER03"
+
+7.4 Find the Linux test event in Grafana Explore (LogQL):
+{host="hc-vm-server03", job="systemd-journal"} |= "Linux logging test from HC-VM-SERVER03"
+
+7.5 Install Grafana Alloy on Windows (PowerShell as Administrator, HC-VM-SERVER01):
+winget install GrafanaLabs.Alloy
+
+7.5 Register a test event source (PowerShell as Administrator, HC-VM-SERVER01):
+New-EventLog -LogName Application -Source "HomelabLoggingDemo"
+
+7.5 Write a Windows test event (PowerShell as Administrator, HC-VM-SERVER01):
+Write-EventLog `
+  -LogName Application `
+  -Source "HomelabLoggingDemo" `
+  -EventId 1001 `
+  -EntryType Information `
+  -Message "Windows logging test from HC-VM-SERVER01"
+
+7.6 Create the rsyslog forwarding configuration (Proxmox host):
+nano /etc/rsyslog.d/60-homelab-logging.conf
+
+7.6 Generate a Proxmox test event (Proxmox host):
+logger "Proxmox Syslog forwarding test"
+
+7.6 Watch for incoming Proxmox Syslog packets (HC-VM-LOG01):
+sudo tcpdump -ni any 'udp dst port 1514'
+
+7.7 Watch for incoming pfSense Syslog packets (HC-VM-LOG01):
+sudo tcpdump -ni any 'udp dst port 1515'
+
+7.8 Add a temporary route to the homelab LAN through the pfSense WAN address (Proxmox host):
+ip route add 10.10.20.0/24 via 192.168.0.177
+
+7.8 Find the Proxmox test event in Grafana Explore (LogQL):
+{job="syslog", source="proxmox"} |= "Proxmox Syslog forwarding test"
+
+7.10 Test the local Alloy interface (HC-VM-LOG01):
+curl -i http://127.0.0.1:12345/-/ready

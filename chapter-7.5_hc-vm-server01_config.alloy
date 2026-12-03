@@ -1,0 +1,51 @@
+// C:\Program Files\GrafanaLabs\Alloy\config.alloy on HC-VM-SERVER01 (Windows)
+// Replace hc-vm-server01 with the hostname of your own Windows machine.
+// Loki label values are case-sensitive: use the same host value for all three channels.
+
+loki.write "central" {
+    endpoint {
+        url = "http://10.10.20.12:3100/loki/api/v1/push"
+    }
+}
+
+loki.source.windowsevent "application" {
+    eventlog_name          = "Application"
+    use_incoming_timestamp = true
+
+    labels = {
+        job         = "windows-event",
+        log_type    = "application",
+        host        = "hc-vm-server01",
+        environment = "homelab",
+    }
+
+    forward_to = [loki.write.central.receiver]
+}
+
+loki.source.windowsevent "system" {
+    eventlog_name          = "System"
+    use_incoming_timestamp = true
+
+    labels = {
+        job         = "windows-event",
+        log_type    = "system",
+        host        = "hc-vm-server01",
+        environment = "homelab",
+    }
+
+    forward_to = [loki.write.central.receiver]
+}
+
+loki.source.windowsevent "security" {
+    eventlog_name          = "Security"
+    use_incoming_timestamp = true
+
+    labels = {
+        job         = "windows-event",
+        log_type    = "security",
+        host        = "hc-vm-server01",
+        environment = "homelab",
+    }
+
+    forward_to = [loki.write.central.receiver]
+}

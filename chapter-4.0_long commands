@@ -1,0 +1,41 @@
+4.5 Install useful administration tools:
+sudo apt install -y \
+  curl \
+  wget \
+  nano \
+  vim \
+  htop \
+  net-tools \
+  dnsutils \
+  ca-certificates \
+  gnupg
+
+4.7 Download Docker's official GPG key:
+sudo curl -fsSL \
+  https://download.docker.com/linux/debian/gpg \
+  -o /etc/apt/keyrings/docker.asc
+
+4.7 Create the Docker repository configuration:
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+4.7 Install Docker Engine and the required plugins:
+sudo apt install -y \
+  docker-ce \
+  docker-ce-cli \
+  containerd.io \
+  docker-buildx-plugin \
+  docker-compose-plugin
+
+4.8 Create the logging directory structure:
+sudo mkdir -p /opt/homelab-logging/{grafana,loki,alloy}
+
+4.8 Assign ownership to the administrative account:
+sudo chown -R homelabadmin:homelabadmin \
+  /opt/homelab-logging

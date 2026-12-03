@@ -1,0 +1,72 @@
+# Complete /opt/homelab-logging/docker-compose.yml on HC-VM-LOG01
+# after all changes in Chapter 7:
+#   7.2 - Loki published on the homelab interface (TCP 3100)
+#   7.3 - Docker socket mounted into Alloy
+#   7.6 - Proxmox Syslog receiver published (UDP 1514)
+#   7.7 - Network device Syslog receiver published (UDP 1515)
+
+services:
+
+  loki:
+    image: grafana/loki:3.7.0
+    container_name: loki
+    command:
+      - -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "10.10.20.12:3100:3100"                       # 7.2
+    networks:
+      - logging
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: grafana
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - logging
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.21.3
+    container_name: alloy
+    user: "0:0"
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log:/var/log:ro
+      - alloy-data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock     # 7.3
+    ports:
+      - "127.0.0.1:12345:12345"
+      - "10.10.20.12:1514:1514/udp"                   # 7.6
+      - "10.10.20.12:1515:1515/udp"                   # 7.7
+    depends_on:
+      - loki
+    networks:
+      - logging
+    restart: unless-stopped
+
+networks:
+  logging:
+    driver: bridge
+
+volumes:
+  grafana-data:
+  loki-data:
+  alloy-data:
